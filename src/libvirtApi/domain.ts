@@ -24,6 +24,7 @@ import type {
 import type { BootOrderDevice } from '../helpers.js';
 
 import installVmScript from '../scripts/install_machine.py';
+import virtXmlStdinScript from '../scripts/virt-xml-stdin.py';
 
 import {
     setVmCreateInProgress,
@@ -98,7 +99,7 @@ function spawn(connectionName: ConnectionName, args: string[]): cockpit.Spawn<st
 function script(connectionName: ConnectionName, script: string): cockpit.Spawn<string> {
     return cockpit.script(
         script,
-        undefined,
+        [],
         {
             err: "message",
             ...(connectionName === "system" ? { superuser: "try" } : { })
@@ -246,7 +247,14 @@ async function runVirtXml(
     }
 
     const cmd = ['virt-xml', '-c', `qemu:///${vm.connectionName}`, vm.uuid, ...args];
-    await spawn(vm.connectionName, cmd);
+
+    await python.spawn(
+        virtXmlStdinScript,
+        [],
+        {
+            err: "message",
+            ...(vm.connectionName === "system" ? { superuser: "try" } : { })
+        }).input(JSON.stringify(cmd));
 }
 
 export async function virtXmlAdd(
@@ -355,31 +363,18 @@ export async function ensureBalloonPolling(vm: VM) {
     }
 }
 
-export function domainAttachHostDevices({
-    connectionName,
-    vmName,
-    live,
-    devices
-} : {
-    connectionName: ConnectionName,
-    vmName: string,
-    live: boolean,
-    devices: NodeDevice[],
-}): cockpit.Spawn<string> {
-    const args = ["virt-xml", "-c", `qemu:///${connectionName}`, vmName];
+export async function domainAttachHostDevices(vm: VM, devices: NodeDevice[]): Promise<void> {
+    const args: virtXmlAction[] = [];
 
     devices.forEach(dev => {
         const source = getNodeDevSource(dev);
         if (!source)
-            return Promise.reject(new Error(`domainAttachHostDevices: could not determine device's source identifier`));
+            throw new Error(`domainAttachHostDevices: could not determine device's source identifier`);
 
-        args.push("--add-device", "--hostdev", source);
+        args.push({ action: "add-device", option: "hostdev", values: source });
     });
 
-    if (live)
-        args.push("--update");
-
-    return spawn(connectionName, args);
+    await runVirtXml(vm, args, hotplugExtraOptions(vm));
 }
 
 export async function domainChangeAutostart ({
@@ -541,12 +536,11 @@ export async function domainCreate({
         await hashPasswords(args);
         await python.spawn(
             installVmScript,
-            [JSON.stringify(args)],
+            [],
             {
                 err: "message",
-                environ: ['LC_ALL=C.UTF-8'],
                 ...(connectionName === "system" ? { superuser: "try" } : { })
-            });
+            }).input(JSON.stringify(args));
     } catch (ex) {
         clearVmUiState(vmName, connectionName);
         throw ex;
@@ -983,12 +977,12 @@ export async function domainInstall({ vm } : { vm: VM }): Promise<string> {
 
     return python.spawn(
         installVmScript,
-        [args],
+        [],
         {
             err: "message",
-            environ: ['LC_ALL=C.UTF-8'],
             ...(vm.connectionName === "system" ? { superuser: "try" } : { })
         })
+            .input(args)
             .catch(ex => {
                 console.error(JSON.stringify(ex));
                 return Promise.reject(ex);

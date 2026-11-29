@@ -28,7 +28,9 @@ jobs:
     targets: &test_targets
       - fedora-43
       - fedora-44
+      - fedora-45
       - fedora-rawhide
+      - fedora-eln-x86_64
       - centos-stream-9
       - centos-stream-10
 
@@ -61,6 +63,7 @@ jobs:
     dist_git_branches:
       - fedora-43
       - fedora-44
+      - fedora-45
       - fedora-development
 
   - job: koji_build
@@ -68,11 +71,11 @@ jobs:
     dist_git_branches:
       - fedora-43
       - fedora-44
+      - fedora-45
       - fedora-development
 
   - job: bodhi_update
     trigger: commit
     dist_git_branches:
       # rawhide updates are created automatically
-      - fedora-43
-      - fedora-44
+      - fedora-branched

@@ -46,16 +46,7 @@ export interface VirtInstallCapabilities {
     unattendedUserLogin?: boolean | undefined,
 }
 
-export interface VirtXmlCapabilities {
-    convert_to_vnc: boolean;
-}
-
 /** Virtual Machines **/
-
-export interface DetailedError {
-    text: string;
-    detail: string;
-}
 
 export type VMDiskDevice = "floppy" | "disk" | "cdrom" | "lun";
 
@@ -424,7 +415,6 @@ export interface VM extends VMXML {
     persistent: boolean;
     autostart: boolean;
 
-    error?: DetailedError | null;
     installInProgress?: boolean;
 
     // An operation (shut down or start) has been initiated from this
@@ -507,8 +497,6 @@ export interface StoragePool {
     persistent?: boolean;
     autostart?: boolean;
     volumes: StorageVolume[];
-
-    error?: DetailedError | null | undefined;
 }
 
 export type StoragePoolCapabilites = Record<string, { supported: optString}>;
@@ -557,7 +545,6 @@ export interface Network extends NetworkXML {
     active?: boolean;
     persistent?: boolean;
     autostart?: boolean;
-    error?: DetailedError | null;
 }
 
 /** Node Devices **/

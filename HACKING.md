@@ -7,7 +7,7 @@ repository checkout.
 
 For development, you usually want to run your module straight out of the git
 tree. To do that, run `make devel-install`, which links your checkout to the
-location were `cockpit-bridge` looks for packages. If you prefer to do this
+location where `cockpit-bridge` looks for packages. If you prefer to do this
 manually:
 
 ```
@@ -41,7 +41,7 @@ set to upload code changes to `~/.local/share/cockpit/` instead of
 Cockpit Machines uses [ESLint](https://eslint.org/) to automatically check
 JavaScript code style in `.jsx` and `.js` files.
 
-eslint is executed as part of `test/static-code`, aka. `make codecheck`.
+eslint is executed as part of `test/common/static-code`, aka. `make codecheck`.
 
 For developer convenience, the ESLint can be started explicitly by:
 
@@ -58,7 +58,7 @@ Rules configuration can be found in the `.eslintrc.json` file.
 Cockpit uses [Stylelint](https://stylelint.io/) to automatically check CSS code
 style in `.css` and `scss` files.
 
-styleint is executed as part of `test/static-code`, aka. `make codecheck`.
+stylelint is executed as part of `test/common/static-code`, aka. `make codecheck`.
 
 For developer convenience, the Stylelint can be started explicitly by:
 
@@ -101,3 +101,15 @@ CI machinery do this on a draft pull request.
 Please see [Cockpit's test documentation](https://github.com/cockpit-project/cockpit/blob/main/test/README.md)
 for details how to run against existing VMs, interactive browser window,
 interacting with the test VM, and more.
+
+# Debugging tips
+
+Snippet collection for interactive testing or writing libvirt/upstream bug reproducers.
+
+ * Create a test libvirt VM:
+
+   This is useful for exercising the libvirt API/CLI without taking much resources, and without needing any other setup:
+
+   ```sh
+   virt-install --memory 50 --pxe --virt-type qemu --os-variant alpinelinux3.8 --disk none --wait 0 --name test1
+   ```

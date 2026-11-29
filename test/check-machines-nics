@@ -15,12 +15,11 @@ class TestMachinesNICs(machineslib.VirtualMachinesCase):
     def setUp(self):
         super().setUp()
         # querying object manager often runs into that on network changes; irrelevant
-        self.allow_journal_messages("org.freedesktop.NetworkManager: couldn't get managed objects at /org/freedesktop: Timeout was reached")  # noqa: E501
+        self.allow_journal_messages("org.freedesktop.NetworkManager: couldn't get managed objects at /org/freedesktop: Timeout was reached")  # ruff: ignore[line-too-long]
 
     @testlib.no_retry_when_changed
     def testVmNICs(self):
         b = self.browser
-        d = DialogHelpers(b)
         m = self.machine
 
         self.createVm("subVmTest1")
@@ -91,6 +90,9 @@ class TestMachinesNICs(machineslib.VirtualMachinesCase):
         b.reload()
         b.enter_page('/machines')
         self.waitPageInit()
+
+        d = DialogHelpers(b, "#vm-subVmTest1-add-iface-dialog")
+
         b.click("#vm-subVmTest1-add-iface-button")  # open the Network Interfaces subtab
         b.wait_visible("#vm-subVmTest1-add-iface-dialog")
         d.set_RadioSelect("type_and_source.type", "bridge")
@@ -482,7 +484,7 @@ class TestMachinesNICs(machineslib.VirtualMachinesCase):
             source_mode=None,
             xfail_error=None,
         ):
-            super().__init__(test_obj.browser)
+            super().__init__(test_obj.browser, f"#vm-subVmTest1-network-{nic_num}-edit-dialog-modal-window")
 
             self.assertEqual = test_obj.assertEqual
             self.browser = test_obj.browser
@@ -565,7 +567,7 @@ class TestMachinesNICs(machineslib.VirtualMachinesCase):
         def verify(self):
             dom_xml = "virsh -c qemu:///system dumpxml --domain subVmTest1"
             mac_string = f'"{self.mac}"'
-            xmllint_element = f"{dom_xml} | xmllint --xpath 'string(//domain/devices/interface[starts-with(mac/@address,{mac_string})]/{{prop}})' -"  # noqa: E501
+            xmllint_element = f"{dom_xml} | xmllint --xpath 'string(//domain/devices/interface[starts-with(mac/@address,{mac_string})]/{{prop}})' -"  # ruff: ignore[line-too-long]
 
             if self.source_type == "network":
                 self.assertEqual(
@@ -783,7 +785,7 @@ class TestMachinesNICs(machineslib.VirtualMachinesCase):
             permanent=False, mac=None, remove=True, persistent_vm=True,
             xfail=False, xfail_error=None, pixel_test_tag=None
         ):
-            super().__init__(test_obj.browser)
+            super().__init__(test_obj.browser, "#vm-subVmTest1-add-iface-dialog")
 
             ip_output = json.loads(test_obj.machine.execute("ip -j link show type bridge"))
             self.bridge_devices = (entry['ifname'] for entry in ip_output)
@@ -873,7 +875,7 @@ class TestMachinesNICs(machineslib.VirtualMachinesCase):
             # Verify libvirt XML
             dom_xml = "virsh -c qemu:///system dumpxml --domain subVmTest1"
             mac_string = f'"{self.mac}"'
-            xmllint_element = f"{dom_xml} | xmllint --xpath 'string(//domain/devices/interface[starts-with(mac/@address,{mac_string})]/{{prop}})' -"  # noqa: E501
+            xmllint_element = f"{dom_xml} | xmllint --xpath 'string(//domain/devices/interface[starts-with(mac/@address,{mac_string})]/{{prop}})' -"  # ruff: ignore[line-too-long]
 
             if (self.source_type == "network"):
                 self.assertEqual("network", self.machine.execute(xmllint_element.format(prop='@type')).strip())
@@ -909,7 +911,7 @@ class TestMachinesNICs(machineslib.VirtualMachinesCase):
 
         def cleanup(self):
             if self.permanent:
-                self.machine.execute(f"virsh detach-interface --mac {self.mac} --domain subVmTest1 --type {self.source_type} --config")  # noqa: E501
+                self.machine.execute(f"virsh detach-interface --mac {self.mac} --domain subVmTest1 --type {self.source_type} --config")  # ruff: ignore[line-too-long]
 
                 # we don't get any signal for interface detaching right now
                 self.browser.reload()
@@ -923,10 +925,9 @@ class TestMachinesNICs(machineslib.VirtualMachinesCase):
                     self.browser.wait_not_present(f"#vm-subVmTest1-network-{self.nic_num}-mac")
                 self.browser.wait_not_present(".pf-v6-c-modal-box")
 
-    @testlib.skipImage('PASST not supported', "rhel-8-*", "ubuntu-2404")
+    @testlib.skipImage('PASST not supported', "rhel-8-*")
     def testPortForwards(self):
         b = self.browser
-        d = DialogHelpers(b)
 
         # Ubuntu produces AppArmor denials...
         self.allow_journal_messages('.*apparmor="DENIED".*operation="sendmsg".*comm="passt.avx2".*')
@@ -944,6 +945,8 @@ class TestMachinesNICs(machineslib.VirtualMachinesCase):
         b.wait_in_text("#vm-subVmTest1-network-1-backend", "default")
 
         # Add port forwards for 8080-8090 -> 80/udp and 127.0.0.1 2222 -> 22/tcp
+
+        d = DialogHelpers(b, "#vm-subVmTest1-network-1-edit-dialog-modal-window")
 
         b.click("#vm-subVmTest1-network-1-edit-dialog")
         b.wait_visible("#vm-subVmTest1-network-1-edit-dialog-modal-window")
@@ -1012,6 +1015,8 @@ class TestMachinesNICs(machineslib.VirtualMachinesCase):
 
         # Add new NIC without port forward
 
+        d = DialogHelpers(b, "#vm-subVmTest1-add-iface-dialog")
+
         b.click("#vm-subVmTest1-add-iface-button")
         b.wait_visible("#vm-subVmTest1-add-iface-dialog")
         b.click(d.id("mac.set", "on"))
@@ -1045,6 +1050,8 @@ class TestMachinesNICs(machineslib.VirtualMachinesCase):
         b.click("#vm-subVmTest1-session-run")
         b.wait_in_text("#vm-subVmTest1-session-state", "Running")
 
+        d = DialogHelpers(b, "#vm-subVmTest1-network-3-edit-dialog-modal-window")
+
         # Change port forward of a NIC, check "pending".
         b.click("#vm-subVmTest1-network-3-edit-dialog")
         b.wait_visible("#vm-subVmTest1-network-3-edit-dialog-modal-window")
@@ -1055,7 +1062,6 @@ class TestMachinesNICs(machineslib.VirtualMachinesCase):
 
     def testSession(self):
         b = self.browser
-        d = DialogHelpers(b)
 
         self.login_and_go("/machines", superuser=False)
         self.waitPageInit()
@@ -1071,6 +1077,8 @@ class TestMachinesNICs(machineslib.VirtualMachinesCase):
 
         # Changing model should work
 
+        d = DialogHelpers(b, "#vm-subVmTest1-network-1-edit-dialog-modal-window")
+
         b.click("#vm-subVmTest1-network-1-edit-dialog")
         b.wait_visible("#vm-subVmTest1-network-1-edit-dialog-modal-window")
         b.select_from_dropdown(d.field("model"), "e1000e")
@@ -1079,6 +1087,8 @@ class TestMachinesNICs(machineslib.VirtualMachinesCase):
         b.wait_in_text("#vm-subVmTest1-network-1-model", "e1000e")
 
         # Adding should work
+
+        d = DialogHelpers(b, "#vm-subVmTest1-add-iface-dialog")
 
         b.click("#vm-subVmTest1-add-iface-button")
         b.wait_visible("#vm-subVmTest1-add-iface-dialog")

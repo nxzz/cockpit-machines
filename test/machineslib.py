@@ -334,7 +334,7 @@ class VirtualMachinesCaseHelpers(testlib.MachineCase):
         cmds = [
             # Generate certificate for https server
             f"cd {self.vm_tmpdir}",
-            f"openssl req -x509 -newkey rsa:4096 -nodes -keyout server.key -new -out server.crt -config {self.vm_tmpdir}/min-openssl-config.cnf -sha256 -days 365 -extensions dn"  # noqa: E501
+            f"openssl req -x509 -newkey rsa:4096 -nodes -keyout server.key -new -out server.crt -config {self.vm_tmpdir}/min-openssl-config.cnf -sha256 -days 365 -extensions dn"  # ruff: ignore[line-too-long]
         ]
 
         if self.machine.image.startswith("ubuntu") or self.machine.image.startswith("debian"):
@@ -366,7 +366,7 @@ class VirtualMachinesCaseHelpers(testlib.MachineCase):
         #
         # and on certain distribution supports only https (not http)
         # see: block-drv-ro-whitelist option in qemu-kvm.spec for certain distribution
-        return self.machine.spawn(f"cd /var/lib/libvirt; exec python3 {self.vm_tmpdir}/{mock_server_filename} {self.vm_tmpdir}/server.crt {self.vm_tmpdir}/server.key",  # noqa: E501
+        return self.machine.spawn(f"cd /var/lib/libvirt; exec python3 {self.vm_tmpdir}/{mock_server_filename} {self.vm_tmpdir}/server.crt {self.vm_tmpdir}/server.key",  # ruff: ignore[line-too-long]
                                   "httpsserver")
 
     def waitLogFile(self, logfile: str, expected_text: str) -> None:
@@ -434,10 +434,6 @@ class VirtualMachinesCase(VirtualMachinesCaseHelpers, storagelib.StorageHelpers,
         if not hasMonolithicDaemon(m.image):
             self.addCleanup(m.execute, "systemctl stop virtstoraged.service virtnetworkd.service")
 
-        # HACK: https://issues.redhat.com/browse/RHEL-49567
-        for mach in self.machines.values():
-            mach.execute('if test "$(rpmquery selinux-policy)" = selinux-policy-40.13.6-1.el10.noarch; then setenforce 0; fi')  # noqa: E501
-
         def stop_all() -> None:
             # Domains.
             #
@@ -494,21 +490,14 @@ class VirtualMachinesCase(VirtualMachinesCaseHelpers, storagelib.StorageHelpers,
         else:
             m.execute("systemctl reset-failed libvirtd; systemctl try-restart libvirtd")
 
-        # user libvirtd instance tends to SIGABRT with "Failed to find user record for uid .." on shutdown
-        # during cleanup so make sure that there are no leftover user processes that bleed into the next test
-        self.addCleanup(m.execute, """
-            pkill -u admin || true;
-            while [ -n "$(pgrep -au admin | grep -v 'systemd --user')" ]; do sleep 0.5; done
-        """)
-
         # FIXME: report downstream; AppArmor noisily denies some operations, but they are not required for us
-        self.allow_journal_messages(r'.* type=1400 .* apparmor="DENIED" operation="capable" profile="\S*libvirtd.* capname="sys_rawio".*')  # noqa: E501
+        self.allow_journal_messages(r'.* type=1400 .* apparmor="DENIED" operation="capable" profile="\S*libvirtd.* capname="sys_rawio".*')  # ruff: ignore[line-too-long]
         # AppArmor doesn't like the non-standard path for our storage pools
-        self.allow_journal_messages(f'.* type=1400 .* apparmor="DENIED" operation="open".* profile="virt-aa-helper" name="{self.vm_tmpdir}.*')  # noqa: E501
+        self.allow_journal_messages(f'.* type=1400 .* apparmor="DENIED" operation="open".* profile="virt-aa-helper" name="{self.vm_tmpdir}.*')  # ruff: ignore[line-too-long]
 
         # FIXME: Testing on Arch Linux fails randomly with networkmanager time outs while the test passes.
         if m.image == 'arch':
-            self.allow_journal_messages(r".* couldn't get all properties of org.freedesktop.NetworkManager.Device at /org/freedesktop/NetworkManager/Devices/\d+: Timeout was reached")  # noqa: E501
+            self.allow_journal_messages(r".* couldn't get all properties of org.freedesktop.NetworkManager.Device at /org/freedesktop/NetworkManager/Devices/\d+: Timeout was reached")  # ruff: ignore[line-too-long]
 
         # avoid error noise about resources getting cleaned up
         def session_cleanup() -> None:
@@ -621,9 +610,32 @@ class MachinesDialogHelpers(DialogHelpers):
     def set_FileAutoComplete(self, path: str, val: str) -> None:
         b = self.browser
         sel = self.field(path)
-        b.set_input_text(f"{sel}.pf-v6-c-menu-toggle input", val)
+        b.set_input_text(f"{sel} .pf-v6-c-menu-toggle input", val)
         # select the file
         b.wait_text(".pf-v6-c-menu ul li:nth-child(1) button", val)
         b.click(".pf-v6-c-menu ul li:nth-child(1) button")
         b.wait_not_present(".pf-v6-c-menu")
-        b.wait_val(f"{sel}.pf-v6-c-menu-toggle input", val)
+        b.wait_val(f"{sel} .pf-v6-c-menu-toggle input", val)
+
+    # TypeaheadSelect
+
+    def set_TypeaheadSelect(self, path: str, val: str) -> None:
+        b = self.browser
+        sel = self.field(path)
+        b.click(f"{sel} button.pf-v6-c-menu-toggle__button")
+        b.click(f".pf-v6-c-menu ul li button:contains('{val}')")
+        b.wait_not_present(".pf-v6-c-menu")
+        b.wait_val(f"{sel} .pf-v6-c-menu-toggle input", val)
+
+    def wait_TypeaheadSelect(self, path: str, val: str) -> None:
+        b = self.browser
+        sel = self.field(path)
+        b.wait_val(f"{sel} .pf-v6-c-menu-toggle input", val)
+
+    # SimpleSelect
+
+    def set_SimpleSelect(self, path: str, val: str) -> None:
+        b = self.browser
+        sel = self.field(path)
+        b.click(sel)
+        b.click(f".pf-v6-c-menu li button:contains('{val}')")

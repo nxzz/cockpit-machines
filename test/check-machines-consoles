@@ -8,6 +8,7 @@ import xml.etree.ElementTree as ET
 
 import machineslib
 import testlib
+from dialoglib import DialogHelpers
 
 
 @testlib.nondestructive
@@ -36,6 +37,17 @@ delete-this-file=1
 fullscreen=0
 """
         self.waitDownloadFile("console.vv", content=content, expected_size=len(content))
+
+    def wait_for_alpine_greeting(self, name: str) -> None:
+        b = self.browser
+
+        # WebGL2 is not supported in firefox headless mode
+        if b.browser != "firefox":
+            testlib.wait(lambda: "Welcome to Alpine Linux" in
+                b.text(f"#{name}-terminal .xterm-accessibility-tree"))
+        else:
+            # check that empty state is shown instead of console
+            b.wait_in_text(".vm-console .pf-v6-c-empty-state", "Terminal not available")
 
     @testlib.skipImage('SPICE not supported on RHEL', "rhel-*", "centos-*")
     def testExternalConsole(self):
@@ -138,36 +150,26 @@ fullscreen=0
                     break
                 time.sleep(1)
 
-        def wait_for_alpine_greeting():
-            # WebGL2 is not supported in firefox headless mode
-            if b.browser != "firefox":
-                testlib.wait(lambda: "Welcome to Alpine Linux" in
-                    b.text(f"#{name}-terminal .xterm-accessibility-tree"))
-            else:
-                # check that empty state is shown instead of console
-                b.wait_in_text(".vm-console .pf-v6-c-empty-state", "Terminal not available")
-
         # Make sure the content of console is expected
-
-        wait_for_alpine_greeting()
+        self.wait_for_alpine_greeting(name)
 
         # Make sure the console keeps their content when navigating
         # around
 
         b.click(".consoles-card button:contains(Expand)")
         b.wait_visible(".consoles-page-expanded")
-        wait_for_alpine_greeting()
+        self.wait_for_alpine_greeting(name)
 
         b.click(".consoles-card button:contains(Compress)")
         b.wait_visible(".consoles-card")
-        wait_for_alpine_greeting()
+        self.wait_for_alpine_greeting(name)
 
         b.go("/machines#/")
         self.waitPageInit()
         self.waitVmRow(name)
         self.goToVmPage(name)
         b.wait_visible(f"#{name}-terminal")
-        wait_for_alpine_greeting()
+        self.wait_for_alpine_greeting(name)
 
         # Test re-connecting
 
@@ -394,28 +396,28 @@ fullscreen=0
         self.assertEqual(graphics[0].get('port'), "-1")
         self.assertEqual(graphics[0].get('passwd'), None)
 
+        d = DialogHelpers(b, "#vnc-edit-dialog")
+
         b.click(".vm-console-footer .pf-v6-c-button.pf-m-link")
         b.click(".ct-remote-viewer-popover button:contains('Edit VNC settings')")
         b.wait_not_present(".ct-remote-viewer-popover")
         b.wait_visible("#vnc-edit-dialog")
         b.assert_pixels("#vnc-edit-dialog", "add")
-        b.set_input_text("#vnc-edit-port", "5000")
-        b.wait_in_text("#vnc-edit-dialog .pf-m-error", "Port must be 5900 or larger.")
-        b.set_input_text("#vnc-edit-port", "Hamburg")
-        b.wait_in_text("#vnc-edit-dialog .pf-m-error", "Port must be a number.")
-        b.set_input_text("#vnc-edit-port", "100000000000")  # for testing failed libvirt calls
-        b.set_input_text("#vnc-edit-password", "foobarfoobar")
-        b.wait_attr("#vnc-edit-password", "type", "password")
-        b.click("#vnc-edit-dialog .pf-v6-c-input-group button")
-        b.wait_attr("#vnc-edit-password", "type", "text")
-        b.wait_in_text("#vnc-edit-dialog .pf-m-error", "Password must be at most 8 characters")
-        b.set_input_text("#vnc-edit-password", "foobar")
-        b.click("#vnc-edit-save")
-        b.wait_in_text("#vnc-edit-dialog", "VNC settings could not be saved")
+        d.set_TextInput("port", "5000")
+        b.click(d.apply_button())
+        b.wait_in_text(d.helper_text("port"), "Port must be 5900 or larger.")
+        d.set_TextInput("port", "Hamburg")
+        b.wait_in_text(d.helper_text("port"), "Port must be a number.")
+        d.set_TextInput("port", "100000000000")  # for testing failed libvirt calls
+        d.set_TextInput("password", "foobarfoobar")
+        b.wait_in_text(d.helper_text("password"), "Password must be at most 8 characters")
+        d.set_TextInput("password", "foobar")
+        b.click(d.apply_button())
+        b.wait_in_text(d.error(), "VNC settings could not be saved")
         # Exact error messages vary, but they all contain the wrong number
-        b.wait_in_text("#vnc-edit-dialog", "100000000000")
-        b.set_input_text("#vnc-edit-port", "5901")
-        b.click("#vnc-edit-save")
+        b.wait_in_text(d.error(), "100000000000")
+        d.set_TextInput("port", "5901")
+        b.click(d.apply_button())
         b.wait_not_present("#vnc-edit-dialog")
 
         root = ET.fromstring(self.machine.execute(f"virsh dumpxml --inactive --security-info {name}"))
@@ -472,11 +474,7 @@ fullscreen=0
         assert_state("Start the virtual machine to access the console")
 
         self.performAction(name, "run")
-        # WebGL2 is not supported in firefox headless mode
-        if b.browser != "firefox":
-            testlib.wait(lambda: ("Welcome to Alpine Linux" in
-                                  b.text(f"#{name}-terminal .xterm-accessibility-tree")),
-                         delay=5)
+        self.wait_for_alpine_greeting(name)
 
         # Shutdown, remove, start, and add it while VM is running
         self.performAction(name, "forceOff")
@@ -496,11 +494,7 @@ fullscreen=0
         self.performAction("subVmTest1", "forceOff")
         assert_state("Start the virtual machine to access the console")
         self.performAction(name, "run")
-        # WebGL2 is not supported in firefox headless mode
-        if b.browser != "firefox":
-            testlib.wait(lambda: ("Welcome to Alpine Linux" in
-                                  b.text(f"#{name}-terminal .xterm-accessibility-tree")),
-                         delay=5)
+        self.wait_for_alpine_greeting(name)
 
     def waitForStableVNC(self):
         initial_remote = 1280
@@ -567,19 +561,14 @@ fullscreen=0
 
         assert_state("This machine has a SPICE graphical console that can not be shown here.")
 
-        if self.machine.image in ["ubuntu-2404"]:
-            # virt-xml in older Ubuntus does not have the
-            # --convert-to-vnc option and Cockpit will omit the button
-            b.wait_not_present(".consoles-card .pf-v6-c-empty-state button:contains(Replace with VNC)")
-        else:
-            b.click(".consoles-card .pf-v6-c-empty-state button:contains(Replace with VNC)")
-            b.wait_text(".pf-v6-c-modal-box__title-text", f"Replace SPICE devices in VM {name}")
-            b.click("#replace-spice-dialog-confirm")
-            b.wait_not_present(".pf-v6-c-modal-box")
-            assert_state("Restart this virtual machine to access its graphical console")
-            b.click(f"#vm-{name}-consoles .pf-v6-c-empty-state .pf-v6-c-button:contains(Shutdown and restart)")
-            b.click("#vm-restart-dialog-force-restart")
-            b.wait_visible(".vm-console-vnc canvas")
+        b.click(".consoles-card .pf-v6-c-empty-state button:contains(Replace with VNC)")
+        b.wait_text(".pf-v6-c-modal-box__title-text", f"Replace SPICE devices in VM {name}")
+        b.click("#replace-spice-dialog-confirm")
+        b.wait_not_present(".pf-v6-c-modal-box")
+        assert_state("Restart this virtual machine to access its graphical console")
+        b.click(f"#vm-{name}-consoles .pf-v6-c-empty-state .pf-v6-c-button:contains(Shutdown and restart)")
+        b.click("#vm-restart-dialog-force-restart")
+        b.wait_visible(".vm-console-vnc canvas")
 
     @testlib.skipImage('No virtio video', "arch", "opensuse-*", "rhel-8-*")
     def testScaleResize(self):
@@ -711,7 +700,7 @@ fullscreen=0
 
         b2.select_PF("#vm-console-vnc-scaling", "Remote resizing")
 
-        if m.image not in ["ubuntu-2404", "debian-trixie"]:
+        if m.image not in ["debian-trixie"]:
             # Cockpit will make a non-shared connection.  The embedded
             # console will be forcefully disconnected.
             b.wait_in_text(".consoles-card", "Disconnected")
@@ -736,33 +725,25 @@ fullscreen=0
         self.login_and_go("/machines")
 
     def waitForAuthenticationFailed(self):
-        # Quite often a connection fails with code 1006 (Abnormal
-        # Closure) instead of the expected "Authentication failed",
-        # but retrying will give us the expected error message,
-        # usually on the second try.
+        # There is a bug in cockpit-ws that makes it forget to send
+        # the last few messages when a external websocket channel is
+        # closed on the server side:
         #
-        # However, in the ws-container scenario, the 1006 failure will
-        # never go away.  (TODO - debug this)
+        #   https://github.com/cockpit-project/cockpit/issues/23790
+        #
+        # The "authentical failed" error is the second to last
+        # message, and it will not be sent with some probability. In
+        # that case, we don't get the expected "Authentication failed"
+        # error message in the UI, but the generic "Failed to connect"
+        # one.  Thus, we allow both.
 
-        b = self.browser
-        m = self.machine
-
-        if m.ws_container:
-            b.wait_in_text(".consoles-card", "Failed to connect")
-            return
-
-        for _ in range(5):
-            try:
-                b.wait_in_text(".consoles-card", "Authentication failed")
-                break
-            except testlib.Error:
-                if "Failed to connect" in b.text(".consoles-card"):
-                    print("Unexpected error message. Retrying...")
-                    b.click(".consoles-card button:contains(Retry)")
-                else:
-                    raise
-
-        b.wait_in_text(".consoles-card", "Authentication failed")
+        try:
+            self.browser.wait_in_text(".consoles-card", "Authentication failed")
+        except testlib.Error:
+            if "Failed to connect" in self.browser.text(".consoles-card"):
+                print("WARNING: VNC authentication error message lost in cockpit-ws.")
+            else:
+                raise
 
     def testGlobalVNCPassword(self):
         b = self.browser

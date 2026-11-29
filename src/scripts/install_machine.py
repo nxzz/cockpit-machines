@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 
 import json
+import binascii
 import logging
 import os
 import subprocess
@@ -107,15 +108,15 @@ def prepare_cloud_init(args):
                 user_data = args.get('cloudInitUserData')
                 if not user_data and args.get('cloudInitUserDataB64'):
                     try:
-                        user_data = base64.b64decode(args['cloudInitUserDataB64']).decode('utf-8')
-                    except Exception as ex:
+                        user_data = base64.b64decode(args['cloudInitUserDataB64'], validate=True).decode('utf-8')
+                    except (binascii.Error, UnicodeDecodeError) as ex:
                         raise ValueError("Invalid cloud-init user-data: unable to decode base64 content") from ex
 
                 network_config = args.get('cloudInitNetworkConfig')
                 if not network_config and args.get('cloudInitNetworkConfigB64'):
                     try:
-                        network_config = base64.b64decode(args['cloudInitNetworkConfigB64']).decode('utf-8')
-                    except Exception as ex:
+                        network_config = base64.b64decode(args['cloudInitNetworkConfigB64'], validate=True).decode('utf-8')
+                    except (binascii.Error, UnicodeDecodeError) as ex:
                         raise ValueError("Invalid cloud-init network-config: unable to decode base64 content") from ex
 
                 if user_data:
@@ -159,6 +160,7 @@ def prepare_cloud_init(args):
             user_data_file.close()
             if network_config_file:
                 network_config_file.close()
+        return
 
     yield params
 
@@ -374,16 +376,16 @@ def inject_metadata(xml):
         virsh(args['connectionName'], "define", file.name)
 
 
-logging.basicConfig(level=logging.ERROR, format='%(message)s')
-logging.debug(sys.argv[1])
+if __name__ == '__main__':
+    logging.basicConfig(level=logging.ERROR, format='%(message)s')
 
-args = json.loads(sys.argv[1], strict=False)
+    args = json.loads(sys.stdin.read(), strict=False)
 
-logging.debug(args)
+    logging.debug(args)
 
-if args['type'] == 'create':
-    create_vm(args)
-elif args['type'] == 'install':
-    install_vm(args)
-else:
-    raise NotImplementedError("unknown type " + args['type'])
+    if args['type'] == 'create':
+        create_vm(args)
+    elif args['type'] == 'install':
+        install_vm(args)
+    else:
+        raise NotImplementedError("unknown type " + args['type'])

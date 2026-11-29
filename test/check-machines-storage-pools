@@ -9,8 +9,6 @@ import testlib
 from dialoglib import DialogHelpers
 
 
-@testlib.skipImage("NFS kernel oops https://bugzilla.redhat.com/show_bug.cgi?id=2344326",
-                   "fedora-42", "fedora-43")
 @testlib.nondestructive
 class TestMachinesStoragePools(machineslib.VirtualMachinesCase):
 
@@ -452,7 +450,7 @@ class TestMachinesStoragePools(machineslib.VirtualMachinesCase):
             ).execute()
 
             if "debian" not in m.image and "ubuntu" not in m.image and "rhel" not in m.image \
-                    and "centos" not in m.image:
+                    and "centos" not in m.image and m.image != "fedora-eln":
                 # iscsi-direct pool type is not available in RHEL and Debian/Ubuntu (https://bugs.debian.org/918728)
                 StoragePoolCreateDialog(
                     self,
@@ -539,7 +537,7 @@ class TestMachinesStoragePools(machineslib.VirtualMachinesCase):
                 self, test_obj, pool_name, vol_name, size="128", unit="MiB", fmt='qcow2',
                 pool_type="dir", xfail=False, xfail_objects=None, xfail_error=None, remove=True,
             ):
-                super().__init__(test_obj.browser)
+                super().__init__(test_obj.browser, "#create-volume-dialog-modal")
 
                 self.test_obj = test_obj
                 self.pool_name = pool_name
@@ -919,7 +917,7 @@ class TestMachinesStoragePools(machineslib.VirtualMachinesCase):
                 else:
                     # Check the content of inactive pool deletion dialog
                     b.wait_text(".pf-v6-c-modal-box__body div",
-                                "Deleting an inactive storage pool will only undefine the pool. Its content will not be deleted.")  # noqa: E501
+                                "Deleting an inactive storage pool will only undefine the pool. Its content will not be deleted.")  # ruff: ignore[line-too-long]
 
                 b.click('.pf-v6-c-modal-box__footer button:contains("Delete")')
 
@@ -1031,7 +1029,7 @@ class TestMachinesStoragePools(machineslib.VirtualMachinesCase):
         # iscsi pool deletion
         # TODO: Arch image has no iscsi yet
         if "debian" not in m.image and "arch" not in m.image:
-            xfail_error = "this function is not supported by the connection driver: storage pool does not support vol deletion"  # noqa: E501
+            xfail_error = "this function is not supported by the connection driver: storage pool does not support vol deletion"  # ruff: ignore[line-too-long]
             StoragePoolsCreationAndDeletion(self,
                                             name="iscsi-pool-1",
                                             pool_type="iscsi",

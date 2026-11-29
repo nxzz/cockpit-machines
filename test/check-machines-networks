@@ -231,9 +231,10 @@ class TestMachinesNetworks(machineslib.VirtualMachinesCase):
                     b.wait_not_present("#create-network-dialog")
 
             def verify_expected_error_on_head(self, error_message):
-                b.click(f'#network-{self.name}-system-state-error button:contains("view more")')
-                b.wait_in_text(".pf-v6-c-popover", error_message)
-                b.click(f'#network-{self.name}-system-state-error button[aria-label=Close]')
+                b.click('.pf-m-toast .pf-v6-c-alert button:contains("show more")')
+                b.wait_in_text(".pf-m-toast .pf-v6-c-alert", error_message)
+                b.click(".pf-m-toast .pf-v6-c-alert .pf-v6-c-alert__action button")
+                b.wait_not_present(".pf-m-toast")
 
             def verify_dialog(self):
                 # Check that the defined network is now visible
@@ -533,7 +534,6 @@ class TestMachinesNetworks(machineslib.VirtualMachinesCase):
 
     def testNetworkSettings(self):
         b = self.browser
-        d = DialogHelpers(b)
         m = self.machine
 
         self.createVm("subVmTest1")
@@ -562,6 +562,8 @@ class TestMachinesNetworks(machineslib.VirtualMachinesCase):
         b.wait_visible("#vm-subVmTest1-network-1-edit-dialog")
         b.wait_visible("#vm-subVmTest1-network-2-edit-dialog")
 
+        d = DialogHelpers(b, "#vm-subVmTest1-network-1-edit-dialog-modal-window")
+
         b.click("#vm-subVmTest1-network-1-edit-dialog")
 
         # Make sure the dialog warning does not appear until we change something
@@ -574,6 +576,8 @@ class TestMachinesNetworks(machineslib.VirtualMachinesCase):
         # Fetch current NIC model type
         self.expandNicRow(2)
         current_model_type = b.text("#vm-subVmTest1-network-2-model")
+
+        d = DialogHelpers(b, "#vm-subVmTest1-network-2-edit-dialog-modal-window")
 
         # Reopen dialog modal
         b.click("#vm-subVmTest1-network-2-edit-dialog")
@@ -628,6 +632,7 @@ class TestMachinesNetworks(machineslib.VirtualMachinesCase):
         # Change interface type to direct
         # Open the modal dialog
         b.click("#vm-subVmTest1-network-1-edit-dialog")
+        d = DialogHelpers(b, "#vm-subVmTest1-network-1-edit-dialog-modal-window")
 
         d.wait_RadioSelect("type_and_source.type", "bridge")
         d.set_RadioSelect("type_and_source.type", "direct")
@@ -731,6 +736,8 @@ class TestMachinesNetworks(machineslib.VirtualMachinesCase):
 
         # Try to edit the interface changing the source to a non deleted network
         b.click("#vm-subVmTest1-network-2-edit-dialog")
+        d = DialogHelpers(b, "#vm-subVmTest1-network-2-edit-dialog-modal-window")
+
         b.wait_visible("#vm-subVmTest1-network-2-edit-dialog-modal-window")
         d.wait_RadioSelect("type_and_source.type", "network")
         d.wait_DropdownSelect("type_and_source.source", "default")
@@ -838,8 +845,9 @@ class TestMachinesNetworks(machineslib.VirtualMachinesCase):
         self.waitNetworkRow("test_network2_clash", connectionName)
         m.execute("virsh net-start test_network2")
         b.click(f"#activate-network-test_network2_clash-{connectionName}")
-        b.wait_visible(f"#network-test_network2_clash-{connectionName}-state-error")
-        b.wait_in_text(f"#network-test_network2_clash-{connectionName}-state-error", "Failed")
+        b.wait_in_text(".pf-m-toast .pf-v6-c-alert", "Network test_network2_clash failed to get activated")
+        b.click(".pf-m-toast .pf-v6-c-alert .pf-v6-c-alert__action button")
+        b.wait_not_present(".pf-m-toast")
 
         # error should disappear if resolved
         b.wait_visible(f"#deactivate-network-test_network2-{connectionName}")
@@ -848,7 +856,6 @@ class TestMachinesNetworks(machineslib.VirtualMachinesCase):
         b.wait_visible(f"#activate-network-test_network2-{connectionName}")
         b.click(f"#activate-network-test_network2_clash-{connectionName}")
         b.wait_in_text(f"#network-test_network2_clash-{connectionName}-state", "active")
-        b.wait_not_present(f"#network-test_network2_clash-{connectionName}-state-error")
 
         # check "X" button of the deletion dialog
         self.dropdownAction(f"#network-test_network2-{connectionName}-action-kebab",
