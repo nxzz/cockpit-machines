@@ -169,6 +169,7 @@ export const CreateVmModal = ({
         const vmName = isEmpty(values.name.trim()) ? values.details.suggestedName : values.name;
 
         const users = automation.users;
+        const yaml = source.type === CLOUD_IMAGE && automation.cloudInitMode === "yaml";
         const unattendedInstallation = !(source.type === CLOUD_IMAGE) && !!(users.rootPassword || users.userLogin || users.userPassword);
         const vmParams = {
             connectionName: details.connectionName,
@@ -178,15 +179,20 @@ export const CreateVmModal = ({
             os: source.os ? source.os.shortId : 'auto',
             osVersion: source.os ? source.os.version : '',
             profile: automation.profile,
+            cloudInitMode: yaml ? "yaml" : "generated",
+            cloudInitUserData: yaml ? automation.cloudInitUserData : "",
+            cloudInitNetworkConfig: yaml ? automation.cloudInitNetworkConfig : "",
             memorySize: Math.ceil(convertToUnit(details.memory.size, details.memory.unit, units.MiB)),
+            vcpu: Number(details.vcpu),
             storageSize: convertToUnit(details.storage.newSize.size, details.storage.newSize.unit, units.GiB),
             storagePool: details.storage.storagePoolName,
+            newStoragePool: details.storage.newStoragePoolName,
             storageVolume: details.storage.storageVolume,
             unattended: unattendedInstallation,
-            userPassword: users.userPassword,
-            rootPassword: users.rootPassword,
-            userLogin: users.userLogin,
-            sshKeys: automation.sshKeys.map(key => key.text),
+            userPassword: yaml ? "" : users.userPassword,
+            rootPassword: yaml ? "" : users.rootPassword,
+            userLogin: yaml ? "" : users.userLogin,
+            sshKeys: yaml ? [] : automation.sshKeys.map(key => key.text),
             startVm: variant == "run",
             accessToken: source.accessToken,
             extraArguments: automation.extraArgs,
@@ -194,7 +200,7 @@ export const CreateVmModal = ({
 
         domainCreate(vmParams).then(() => {
             if (details.storage.storagePoolName === "NewVolumeQCOW2" || details.storage.storagePoolName === "NewVolumeRAW") {
-                const storagePool = storagePools.find(pool => pool.connectionName === details.connectionName && pool.name === "default");
+                const storagePool = storagePools.find(pool => pool.connectionName === details.connectionName && pool.name === (details.storage.newStoragePoolName || "default"));
                 if (storagePool)
                     storagePoolRefresh({ connectionName: storagePool.connectionName, objPath: storagePool.id });
             }

@@ -191,6 +191,9 @@ export interface AutomationValue {
     users: UsersConfigurationValue,
     sshKeys: SshKeyValue[];
     extraArgs: string;
+    cloudInitMode: "generated" | "yaml";
+    cloudInitUserData: string;
+    cloudInitNetworkConfig: string;
 }
 
 const UnattendedRow = ({
@@ -233,6 +236,11 @@ const UnattendedRow = ({
 };
 
 function validate_CloudInit(field: DialogField<AutomationValue>) {
+    if (field.get().cloudInitMode === "yaml") {
+        field.sub("cloudInitUserData").validate(value =>
+            value.trim() ? undefined : _("Cloud-init YAML must not be empty"));
+        return;
+    }
     field.validate(val => {
         let userPassword;
         let userLogin;
@@ -257,28 +265,55 @@ const CloudInitOptionsRow = ({
     field: DialogField<AutomationValue>,
 }) => {
     const sub_sshKeys = field.sub("sshKeys");
+    const yaml = field.get().cloudInitMode === "yaml";
+    const userData = field.sub("cloudInitUserData");
+    const networkConfig = field.sub("cloudInitNetworkConfig");
 
     return (
         <>
-            <UsersConfigurationRow
-                field={field.sub("users")}
-                rootPasswordLabelInfo={_("Leave the password blank if you do not wish to set a root password")}
+            <DialogDropdownSelect
+                label={_("Cloud-init settings")}
+                field={field.sub("cloudInitMode")}
+                options={[
+                    { value: "generated", label: _("Use form fields") },
+                    { value: "yaml", label: _("Write cloud-init YAML") },
+                ]}
             />
-            <DynamicList<SshKeyValue>
-                emptyStateString={_("No SSH keys specified")}
-                label={_("SSH keys")}
-                actionLabel={_("Add SSH keys")}
-                field={sub_sshKeys}
-                init={{ text: "", parsedKey: null }}
-                render={
-                    (f, i) => <SshKeysRow
-                                  key={i}
-                                  field={f}
-                                  removeItem={() => sub_sshKeys.remove(i)}
-                                  addItem={val => sub_sshKeys.add(val)}
+            {yaml
+                ? <>
+                    <FormGroup label={_("Cloud-init YAML (user-data)")} fieldId={userData.ouia_id()}>
+                        <TextArea id={userData.ouia_id()} data-ouia-component-id={userData.ouia_id()} value={userData.get()}
+                                  onChange={(_, value) => userData.set(value)} rows={12} />
+                        <DialogHelperText field={userData} />
+                    </FormGroup>
+                    <FormGroup label={_("Cloud-init YAML (network-config)")} fieldId={networkConfig.ouia_id()}>
+                        <TextArea id={networkConfig.ouia_id()} data-ouia-component-id={networkConfig.ouia_id()} value={networkConfig.get()}
+                                  onChange={(_, value) => networkConfig.set(value)} rows={8} />
+                        <DialogHelperText field={networkConfig} />
+                    </FormGroup>
+                </>
+                : <>
+                    <UsersConfigurationRow
+                        field={field.sub("users")}
+                        rootPasswordLabelInfo={_("Leave the password blank if you do not wish to set a root password")}
                     />
-                }
-            />
+                    <DynamicList<SshKeyValue>
+                        emptyStateString={_("No SSH keys specified")}
+                        label={_("SSH keys")}
+                        actionLabel={_("Add SSH keys")}
+                        field={sub_sshKeys}
+                        init={{ text: "", parsedKey: null }}
+                        render={
+                            (f, i) => <SshKeysRow
+                                          key={i}
+                                          field={f}
+                                          removeItem={() => sub_sshKeys.remove(i)}
+                                          addItem={val => sub_sshKeys.add(val)}
+                            />
+                        }
+                    />
+                </>
+            }
         </>
     );
 };
@@ -355,6 +390,9 @@ export function init_Automation(): AutomationValue {
         },
         sshKeys: [],
         extraArgs: "",
+        cloudInitMode: "generated",
+        cloudInitUserData: "",
+        cloudInitNetworkConfig: "",
     };
 }
 
@@ -388,7 +426,7 @@ export const Automation = ({
 
     return (
         <>
-            {(state.showUnattendedRow || state.showCloudInitRow) && state.unattendedInstructionsMessage}
+            {(state.showUnattendedRow || (state.showCloudInitRow && field.get().cloudInitMode !== "yaml")) && state.unattendedInstructionsMessage}
             {state.showUnattendedRow &&
                 <UnattendedRow
                     field={field}

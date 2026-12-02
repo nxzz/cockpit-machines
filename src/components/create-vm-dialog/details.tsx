@@ -769,6 +769,7 @@ const MemoryRow = ({
 interface StorageValue {
     newSize: SizeValue,
     storagePoolName: string,
+    newStoragePoolName: string,
     storageVolume: string,
 
     connectionName: ConnectionName,
@@ -776,16 +777,18 @@ interface StorageValue {
 }
 
 function init_Storage(connectionName: ConnectionName): StorageValue {
+    const pools = appState.storagePools.filter(pool => pool.connectionName === connectionName);
     return {
         newSize: {
             size: String(convertToUnit(10 * 1024, units.MiB, units.GiB)),
             unit: units.GiB.name,
         },
         storagePoolName: "NewVolumeQCOW2",
+        newStoragePoolName: pools.find(pool => pool.name === "default")?.name || pools[0]?.name || "",
         storageVolume: "",
 
         connectionName,
-        storagePools: appState.storagePools.filter(pool => pool.connectionName === connectionName),
+        storagePools: pools,
     };
 }
 
@@ -814,9 +817,11 @@ function update_Storage_minimum(field: DialogField<StorageValue>, minimum: numbe
 
 function update_Storage_connectionName(field: DialogField<StorageValue>, connectionName: ConnectionName) {
     const { storagePoolName } = field.get();
+    const pools = appState.storagePools.filter(pool => pool.connectionName === connectionName);
 
     field.sub("connectionName").set(connectionName);
-    field.sub("storagePools").set(appState.storagePools.filter(pool => pool.connectionName === connectionName));
+    field.sub("storagePools").set(pools);
+    field.sub("newStoragePoolName").set(pools.find(pool => pool.name === "default")?.name || pools[0]?.name || "");
 
     if (storagePoolName !== "NewVolumeQCOW2" && storagePoolName !== "NewVolumeRAW" && storagePoolName !== "NoStorage") {
         field.sub("storagePoolName").set("NewVolumeQCOW2");
@@ -846,13 +851,15 @@ const StorageRow = ({
     allowNoDisk: boolean,
     minimumStorage: number,
 }) => {
-    const { newSize, storagePoolName, storageVolume, connectionName, storagePools } = field.get();
+    const { newSize, storagePoolName, newStoragePoolName, storageVolume, connectionName, storagePools } = field.get();
 
-    const poolSpaceAvailable = getSpaceAvailable(storagePools, connectionName);
+    const poolSpaceAvailable = newStoragePoolName
+        ? getPoolSpaceAvailable({ storagePools, poolName: newStoragePoolName, connectionName })
+        : getSpaceAvailable(storagePools, connectionName);
     const explanationNewVolume = (
         poolSpaceAvailable
             ? cockpit.format(
-                _("$0 $1 available at default location"),
+                _("$0 $1 available in storage pool"),
                 toReadableNumber(convertToUnit(poolSpaceAvailable, units.B, newSize.unit)),
                 newSize.unit)
             : ""
@@ -927,6 +934,14 @@ const StorageRow = ({
             }
 
             { (storagePoolName === "NewVolumeQCOW2" || storagePoolName === "NewVolumeRAW") &&
+                storagePools.length > 0 &&
+                <DialogDropdownSelectObject
+                    label={_("Storage pool")}
+                    field={field.sub("newStoragePoolName")}
+                    options={storagePools.map(pool => pool.name)}
+                />
+            }
+            { (storagePoolName === "NewVolumeQCOW2" || storagePoolName === "NewVolumeRAW") &&
                 <SizeInput
                     label={_("Storage limit")}
                     field={field.sub("newSize")}
@@ -943,6 +958,7 @@ export interface DetailsValue {
     suggestedName: string,
     source: SourceValue,
     memory: SizeValue,
+    vcpu: string,
     storage: StorageValue,
 }
 
@@ -959,6 +975,7 @@ export function init_Details(
         suggestedName: "",
         source: init_Source(connectionName, initialSourceType, initialSource, initialOS, osInfoList),
         memory: init_Memory(),
+        vcpu: "1",
         storage: init_Storage(connectionName),
     };
 }
@@ -967,6 +984,10 @@ export function validate_Details(field: DialogField<DetailsValue>) {
     validate_Source(field.sub("source"));
     validate_Storage(field.sub("storage"));
     validate_Memory(field.sub("memory"));
+    field.sub("vcpu").validate(value => {
+        if (!/^[1-9]\d*$/.test(value) || !Number.isSafeInteger(Number(value)))
+            return _("vCPU count must be greater than 0");
+    });
 }
 
 export const Details = ({
@@ -1030,6 +1051,11 @@ export const Details = ({
             <MemoryRow
                 field={field.sub("memory")}
                 minimumMemory={field.get().source.os?.minimumResources.ram || 0}
+            />
+            <DialogTextInput
+                label={_("vCPU count")}
+                field={field.sub("vcpu")}
+                inputMode="numeric"
             />
         </>
     );

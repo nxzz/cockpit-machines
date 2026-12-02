@@ -191,6 +191,23 @@ class TestMachinesCreate(machineslib.VirtualMachinesCase):
                                                                          create_and_run=True),
                                              errors)
 
+        dialog = TestMachinesCreate.VmDialog(self, sourceType='cloud',
+                                             storage_size=10, storage_size_unit='MiB',
+                                             location=config.VALID_DISK_IMAGE_PATH,
+                                             user_login="foo")
+        dialog.open().fill()
+        dialog.set_DropdownSelect("automation.cloudInitMode", "yaml")
+        b.wait_not_present(dialog.field("automation.users.userLogin"))
+        b.click(dialog.apply_button())
+        b.wait_in_text(dialog.helper_text("automation.cloudInitUserData"), "Cloud-init YAML must not be empty")
+        b.set_input_text(dialog.field("automation.cloudInitUserData"), "#cloud-config\nhostname: test\n")
+        b.wait_not_in_text(dialog.helper_text("automation.cloudInitUserData"), "Cloud-init YAML must not be empty")
+        dialog.set_DropdownSelect("automation.cloudInitMode", "generated")
+        b.wait_visible(dialog.field("automation.users.userLogin"))
+        b.wait_in_text(dialog.helper_text("automation.users.userPassword"),
+                       "User password must not be empty when user login is set")
+        dialog.cancel()
+
         # root password
         errors = {"automation.users.rootPassword": "Weak password"}
         runner.checkDialogFormValidationTest(TestMachinesCreate.VmDialog(self, sourceType='cloud',
